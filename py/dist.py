@@ -18,7 +18,7 @@ def main():
         if build.exists():
             print(f'Reusing build: {build}')
         else:
-            unpack_book(source, Path('resources'), build)
+            unpack_book(source, Path('resources/css'), build)
         return pack_book(build, destination)
 
     return run_batch(

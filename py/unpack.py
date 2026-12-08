@@ -37,7 +37,11 @@ def convert(source, reference, output):
     styles = {name: (reference / name).read_bytes()
               for name in ("stylesheet.css", "page_styles.css")}
     if is_chinese(source):
-        styles['stylesheet.css'] += b'\n.userstuff2 .calibre7 {\n  text-indent: 2em;\n}\n'
+        rule = b'.userstuff2 .calibre7 {\n  margin: 0;\n  padding: 0;\n  text-indent: 2em;\n}'
+        stylesheet, count = re.subn(
+            rb'\.userstuff2\s+\.calibre7\s*\{[^}]*\}', rule, styles['stylesheet.css']
+        )
+        styles['stylesheet.css'] = stylesheet if count else stylesheet + b'\n' + rule + b'\n'
     with Path(source).open('rb') as stream:
         doc = html.parse(stream)
     pre = deepcopy(doc.xpath('//*[@id="preface"]')[0])
@@ -230,7 +234,7 @@ def unpack_book(source, reference, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?', help='HTML path; defaults to all HTML files in 0-raw')
-    parser.add_argument('--reference', type=Path, default=Path('resources'), help='Directory containing the two stylesheets')
+    parser.add_argument('--reference', type=Path, default=Path('resources/css'), help='Directory containing the two stylesheets')
     parser.add_argument('--output', type=Path, help='Build directory for one source (default: 1-build/<source stem>)')
     args = parser.parse_args()
     sources = select_sources(args.source, parser)

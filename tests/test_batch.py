@@ -75,7 +75,12 @@ class BatchConversionTests(unittest.TestCase):
                             self.assertTrue(target_doc.xpath('//*[@id=$id]', id=unquote(url.fragment)))
         for source, content in originals.items():
             self.assertEqual(source.read_bytes(), content)
-        self.assertIn('text-indent: 2em', (self.root / '1-build/b/stylesheet.css').read_text())
+        chinese_css = (self.root / '1-build/b/stylesheet.css').read_text()
+        self.assertEqual(chinese_css.count('.userstuff2 .calibre7'), 1)
+        self.assertIn('.userstuff2 .calibre7 {\n  margin: 0;\n  padding: 0;\n  text-indent: 2em;\n}', chinese_css)
+        english_css = (self.root / '1-build' / first.stem / 'stylesheet.css').read_text()
+        self.assertEqual(english_css.count('.userstuff2 .calibre7'), 1)
+        self.assertIn('text-indent: 1.5em;', english_css)
         self.assertIn('Succeeded: 2  Skipped: 0', self.command('dist.py'))
 
     def test_failure_does_not_stop_other_books(self):

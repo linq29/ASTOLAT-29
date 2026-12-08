@@ -47,15 +47,16 @@ def render_cover(source, destination):
     title, author, info = metadata(source)
     scale = 3
     template = ROOT / '3-template'
+    fonts = ROOT / 'resources' / 'fonts'
     with Image.open(template / 'cover-template.jpg') as original:
         if original.size != (600, 800):
             raise ValueError('Cover template must be 600 × 800 pixels')
         image = original.convert('RGB').resize((600 * scale, 800 * scale), Image.Resampling.LANCZOS)
     draw = ImageDraw.Draw(image)
-    text_font = 'NotoSerifSC-Medium.ttf' if is_chinese(source) else 'Georgia.ttf'
-    title_font = ImageFont.truetype(str(template / text_font), 64 * scale)
-    author_font = ImageFont.truetype(str(template / 'Georgia.ttf'), 30 * scale)
-    info_font = ImageFont.truetype(str(template / 'LucidaGrande.ttf'), 18 * scale)
+    text_font = 'NotoSerifSC-Medium.ttf' if is_chinese(source) else 'Gelasio-Regular.ttf'
+    title_font = ImageFont.truetype(str(fonts / text_font), 64 * scale)
+    author_font = ImageFont.truetype(str(fonts / 'Gelasio-Regular.ttf'), 30 * scale)
+    info_font = ImageFont.truetype(str(fonts / 'Rubik-Regular.ttf'), 18 * scale)
     left, width = 110 * scale, 460 * scale
 
     def wrap(text, font):
