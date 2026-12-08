@@ -37,7 +37,7 @@ def convert(source, reference, output):
     styles = {name: (reference / name).read_bytes()
               for name in ("stylesheet.css", "page_styles.css")}
     if is_chinese(source):
-        styles['stylesheet.css'] += b'\n.userstuff2 .calibre7 {\n  text-indent: 2em;\n}\n'
+        styles['stylesheet.css'] = styles['stylesheet.css'].rstrip() + b'\n.userstuff2 .calibre7 {\n  text-indent: 2em;\n}\n'
     with Path(source).open('rb') as stream:
         doc = html.parse(stream)
     pre = deepcopy(doc.xpath('//*[@id="preface"]')[0])
