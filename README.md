@@ -21,7 +21,7 @@ Conversion follows `0-raw/` → `1-build/` → `2-dist/` and leaves source files
 
 1. Run `make setup` once to install dependencies.
 2. Place AO3 `.html` or `.htm` files and any local image assets in `0-raw/`.
-3. Run `make dist`. Each finished EPUB is saved in `2-dist/` as `title - author - work ID.epub`. Multiple author names are joined with `, `.
+3. Run `make dist`. Each finished EPUB is saved in `2-dist/` as `title [word count][authors][YYYYMMDD].epub`. The word count includes commas, the date is the publication date, and multiple author names are joined with `, `.
 
 To edit before packaging, run `make unpack`, edit the files in `1-build/`, and then run `make pack`.
 
@@ -79,7 +79,7 @@ All covers use Gelasio for author names and Rubik for the information block. Gel
 
 1. 首次使用时，运行`make setup`安装依赖。
 2. 将AO3下载的`.html`或`.htm`文件及所需的本地图片资源放入`0-raw/`。
-3. 运行`make dist`，生成的EPUB将保存到`2-dist/`，命名为`标题 - 作者 - 作品ID.epub`。多位作者的名字以`, `（逗号加空格）连接。
+3. 运行`make dist`，生成的EPUB将保存到`2-dist/`，命名为`标题 [字数][作者][YYYYMMDD].epub`。字数带千位分隔逗号，日期为发布日期，多位作者的名字以`, `（逗号加空格）连接。
 
 如需在打包前编辑：运行`make unpack`，修改`1-build/`中的文件，再运行`make pack`。
 

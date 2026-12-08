@@ -37,15 +37,11 @@ def convert(source, reference, output):
     styles = {name: (reference / name).read_bytes()
               for name in ("stylesheet.css", "page_styles.css")}
     if is_chinese(source):
-<<<<<<< HEAD
         rule = b'.userstuff2 .calibre7 {\n  margin: 0;\n  padding: 0;\n  text-indent: 2em;\n}'
         stylesheet, count = re.subn(
             rb'\.userstuff2\s+\.calibre7\s*\{[^}]*\}', rule, styles['stylesheet.css']
         )
         styles['stylesheet.css'] = stylesheet if count else stylesheet + b'\n' + rule + b'\n'
-=======
-        styles['stylesheet.css'] = styles['stylesheet.css'].rstrip() + b'\n.userstuff2 .calibre7 {\n  text-indent: 2em;\n}\n'
->>>>>>> 76e8695cd2ce37bfe45878d734e929b3abf5921a
     with Path(source).open('rb') as stream:
         doc = html.parse(stream)
     pre = deepcopy(doc.xpath('//*[@id="preface"]')[0])
