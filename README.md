@@ -10,7 +10,7 @@ Python 3.10 or later, Make, and the cover template and fonts in `3-template/` ar
 
 1. Run `make setup` once to install dependencies.
 2. Place AO3 `.html` or `.htm` files and any local image assets in `0-raw/`.
-3. Run `make dist`. Each finished EPUB is saved in `2-dist/` as `title - author - work ID.epub`. Multiple author names are joined with `, `.
+3. Run `make dist`. Each finished EPUB is saved in `2-dist/` as `title [word count][authors][YYYYMMDD].epub`. The word count includes commas, `YYYYMMDD` is the publication date, and multiple author names are joined with `, `.
 
 To edit the book before packaging, run `make unpack`, edit the files in `1-build/`, and then run `make pack`.
 
@@ -49,7 +49,7 @@ To select one book, pass its path to a script, for example: `.venv/bin/python py
 
 1. 首次使用时，运行`make setup`安装依赖。
 2. 将AO3下载的`.html`或`.htm`文件及所需的本地图片资源放入`0-raw/`。
-3. 运行`make dist`，生成的EPUB将保存到`2-dist/`，命名为`标题 - 作者 - 作品ID.epub`。多位作者的名字以`, `（逗号加空格）连接。
+3. 运行`make dist`，生成的EPUB将保存到`2-dist/`，命名为`标题 [字数][作者][YYYYMMDD].epub`。字数带千位分隔逗号，`YYYYMMDD`为发布日期，多位作者的名字以`, `（逗号加空格）连接。
 
 如需在打包前编辑电子书，先运行`make unpack`，修改`1-build/`中的文件，再运行`make pack`。
 
