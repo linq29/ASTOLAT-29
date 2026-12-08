@@ -1,0 +1,25 @@
+# Local source files and generated books
+AGENTS.md
+/0-raw/*
+!/0-raw/.gitkeep
+/1-build/*
+!/1-build/.gitkeep
+/2-dist/*
+!/2-dist/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/
