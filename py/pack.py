@@ -4,16 +4,14 @@ import argparse
 import tempfile
 from zipfile import ZipFile, ZIP_STORED, ZIP_DEFLATED
 
-from common import project_path, select_source, epub_filename
+from common import project_path, select_sources, require_single_output, run_batch, epub_filename
 
 
 def package_epub(build, destination):
-    """Create an archive outside the build, then publish it without overwriting."""
+    """Create a complete archive, then atomically replace the destination."""
     build, destination = project_path(build).resolve(), project_path(destination).resolve()
     if destination.is_relative_to(build):
         raise ValueError('EPUB destination must be outside the build directory')
-    if destination.exists():
-        raise FileExistsError(f'EPUB already exists: {destination}')
     for name in ('mimetype', 'META-INF/container.xml', 'content.opf'):
         if not (build / name).is_file():
             raise ValueError(f'Missing required build file: {name}')
@@ -26,27 +24,35 @@ def package_epub(build, destination):
             for path in sorted(build.rglob('*')):
                 if path.is_file() and path != build / 'mimetype':
                     archive.write(path, path.relative_to(build).as_posix(), compress_type=ZIP_DEFLATED)
-        # An exclusive hard link publishes only the completed archive.
-        destination.hardlink_to(archive_path)
+        # Keep the old EPUB intact until the replacement is complete.
+        archive_path.replace(destination)
+
+
+def pack_book(build, destination):
+    package_epub(build, destination)
+    print(f'EPUB: {destination}')
+    return True
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', type=Path, nargs='?', help='HTML used for the default build path and EPUB filename')
-    parser.add_argument('--build', type=Path, help='Existing build directory (default: 1-build/<source stem>)')
-    parser.add_argument('--epub', type=Path, help='EPUB destination (default: metadata-based filename in 2-dist)')
+    parser.add_argument('source', type=Path, nargs='?', help='HTML path; defaults to all HTML files in 0-raw')
+    parser.add_argument('--build', type=Path, help='Existing build directory for one source')
+    parser.add_argument('--epub', type=Path, help='EPUB destination for one source')
     args = parser.parse_args()
-    source = None
-    if args.source is not None or args.build is None or args.epub is None:
-        source = select_source(args.source, parser)
-    build = project_path(args.build or Path('1-build') / source.stem)
-    destination = project_path(args.epub or Path('2-dist') / epub_filename(source))
-    try:
-        package_epub(build, destination)
-    except (ValueError, FileExistsError) as error:
-        parser.error(str(error))
-    print(f'EPUB: {destination}')
+    if args.source is None and args.build is not None and args.epub is not None:
+        # Explicit build and destination do not require the original HTML.
+        sources = [project_path(args.build)]
+    else:
+        sources = select_sources(args.source, parser)
+    require_single_output(sources, parser, args.build, args.epub)
+    return run_batch(
+        sources,
+        lambda source: [args.build or Path('1-build') / source.stem,
+                        args.epub or Path('2-dist') / epub_filename(source)],
+        lambda source, paths: pack_book(*paths),
+    )
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

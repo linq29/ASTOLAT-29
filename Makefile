@@ -15,8 +15,7 @@ pack:
 	$(PYTHON) py/pack.py
 
 dist:
-	$(MAKE) unpack
-	$(MAKE) pack
+	$(PYTHON) py/dist.py
 
 cover:
 	$(PYTHON) py/cover.py
@@ -26,8 +25,8 @@ reset:
 
 help:
 	@echo "make setup   Install dependencies in .venv"
-	@echo "make unpack  Convert the only HTML in 0-raw into 1-build (default)"
-	@echo "make pack    Package its existing build into 2-dist"
-	@echo "make dist    Unpack the only HTML in 0-raw, then package into 2-dist"
-	@echo "make cover   Generate or replace 1-build/<source stem>/cover.jpg"
+	@echo "make unpack  Unpack all HTML files in 0-raw into 1-build (default)"
+	@echo "make pack    Package each source's existing build into 2-dist"
+	@echo "make dist    Unpack and package all HTML files, one book at a time"
+	@echo "make cover   Generate or replace covers for all HTML files"
 	@echo "make reset   Clear 0-raw and 1-build (keep .gitkeep); preserve 2-dist"

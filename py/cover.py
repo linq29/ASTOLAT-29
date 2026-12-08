@@ -6,6 +6,8 @@ import re
 from lxml import etree as E, html
 from PIL import Image, ImageDraw, ImageFont
 
+from common import select_sources, require_single_output, run_batch
+
 ROOT = Path(__file__).resolve().parents[1]
 X = 'http://www.w3.org/1999/xhtml'
 O = 'http://www.idpf.org/2007/opf'
@@ -134,21 +136,24 @@ def add_cover(source, build):
     package.write(str(build / 'content.opf'), encoding='utf-8', xml_declaration=True, pretty_print=True)
 
 
-if __name__ == '__main__':
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', type=Path, nargs='?', help='HTML path; defaults to the only HTML file in 0-raw')
-    parser.add_argument('--output', type=Path, help='JPEG output path; defaults to 1-build/<source stem>/cover.jpg')
+    parser.add_argument('source', type=Path, nargs='?', help='HTML path; defaults to all HTML files in 0-raw')
+    parser.add_argument('--output', type=Path, help='JPEG output for one source (default: 1-build/<source stem>/cover.jpg)')
     args = parser.parse_args()
-    if args.source is None:
-        sources = sorted(p for p in (ROOT / '0-raw').iterdir()
-                         if p.is_file() and p.suffix.lower() in ('.html', '.htm'))
-        if len(sources) != 1:
-            parser.error(f'Expected exactly one HTML file in 0-raw; found {len(sources)}.')
-        source = sources[0]
-    else:
-        source = args.source if args.source.is_absolute() else ROOT / args.source
-    destination = args.output or ROOT / '1-build' / source.stem / 'cover.jpg'
-    if not destination.is_absolute():
-        destination = ROOT / destination
-    render_cover(source, destination)
-    print(f'Cover: {destination}')
+    sources = select_sources(args.source, parser)
+    require_single_output(sources, parser, args.output)
+
+    def render(source, paths):
+        render_cover(source, paths[0])
+        print(f'Cover: {paths[0]}')
+
+    return run_batch(
+        sources,
+        lambda source: [args.output or ROOT / '1-build' / source.stem / 'cover.jpg'],
+        render,
+    )
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

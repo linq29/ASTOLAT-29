@@ -17,7 +17,7 @@ from urllib.parse import urlsplit, unquote
 from lxml import etree as E, html
 from cover import add_cover, is_chinese
 
-from common import project_path, select_source
+from common import project_path, select_sources, require_single_output, run_batch
 
 
 X = 'http://www.w3.org/1999/xhtml'
@@ -213,23 +213,34 @@ def load_image(src, source):
 
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', type=Path, nargs='?', help='HTML path; defaults to the only HTML file in 0-raw')
-    parser.add_argument('--reference', type=Path, default=Path('resources'), help='Directory containing the two stylesheets')
-    parser.add_argument('--output', type=Path, help='Build directory (default: 1-build/<source stem>)')
-    args = parser.parse_args()
-    source = select_source(args.source, parser)
-    output = project_path(args.output or Path('1-build') / source.stem)
+def unpack_book(source, reference, output):
+    """Publish a completed build; skip any existing build without changing it."""
+    output = project_path(output)
     if output.exists():
-        parser.error(f'Build directory already exists: {output}')
+        return False
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.ao3-', dir=output.parent) as staging:
         build = Path(staging) / 'book'
-        convert(source, args.reference, build)
+        convert(source, reference, build)
         shutil.move(str(build), str(output))
     print(f'Build: {output}')
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path, nargs='?', help='HTML path; defaults to all HTML files in 0-raw')
+    parser.add_argument('--reference', type=Path, default=Path('resources'), help='Directory containing the two stylesheets')
+    parser.add_argument('--output', type=Path, help='Build directory for one source (default: 1-build/<source stem>)')
+    args = parser.parse_args()
+    sources = select_sources(args.source, parser)
+    require_single_output(sources, parser, args.output)
+    return run_batch(
+        sources,
+        lambda source: [args.output or Path('1-build') / source.stem],
+        lambda source, paths: unpack_book(source, args.reference, paths[0]),
+    )
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
