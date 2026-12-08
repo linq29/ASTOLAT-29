@@ -20,12 +20,26 @@ Python 3.10 or later and Make are required. Keep the supplied template in `3-tem
 Conversion follows `0-raw/` → `1-build/` → `2-dist/` and leaves source files unchanged. Run commands from the project root:
 
 1. Run `make setup` once to install dependencies.
-2. Put AO3 `.html` or `.htm` files and any local image assets in `0-raw/`.
-3. Run `make dist`. EPUBs are saved in `2-dist/` as `title - author - work ID.epub`.
+2. Place AO3 `.html` or `.htm` files and any local image assets in `0-raw/`.
+3. Run `make dist`. Each finished EPUB is saved in `2-dist/` as `title - author - work ID.epub`. Multiple author names are joined with `, `.
 
 To edit before packaging, run `make unpack`, edit the files in `1-build/`, and then run `make pack`.
 
 Existing builds are reused by `make dist`; existing EPUBs with the same filename are overwritten. `make cover` regenerates covers. `make reset` clears `0-raw/` and `1-build/` while preserving `.gitkeep` files and all files in `2-dist/`.
+
+### Other commands
+
+| Command | Action |
+| --- | --- |
+| `make cover` | Regenerate covers for all source HTML files. |
+| `make reset` | Delete the contents of `0-raw/` and `1-build/`, preserving `.gitkeep` files and all files in `2-dist/`. |
+| `make help` | List available commands. |
+
+`make pack` and `make dist` overwrite existing EPUBs with the same filename. Replacement happens only after the new archive is complete; packaging failures leave the previous EPUB intact. `make unpack` skips existing builds, and `make dist` reuses them, preserving manual edits.
+
+Books are processed independently, so a failure does not stop the remaining books. Any failure returns a nonzero exit status. Sources with conflicting output paths are reported as failures. To start fresh, run `make reset` before adding new sources.
+
+Each batch command prints a completion message in the terminal with succeeded and skipped counts, plus a failure count if any books fail.
 
 ## Language differences
 
@@ -63,13 +77,28 @@ All covers use Gelasio for author names and Rubik for the information block. Gel
 
 转换流程为`0-raw/` → `1-build/` → `2-dist/`，不会修改源文件。请在项目根目录执行：
 
-1. 首次运行`make setup`安装依赖。
-2. 将AO3的`.html`或`.htm`文件及所需的本地图片资源放入`0-raw/`。
-3. 运行`make dist`，EPUB将保存到`2-dist/`，命名为`标题 - 作者 - 作品ID.epub`。
+1. 首次使用时，运行`make setup`安装依赖。
+2. 将AO3下载的`.html`或`.htm`文件及所需的本地图片资源放入`0-raw/`。
+3. 运行`make dist`，生成的EPUB将保存到`2-dist/`，命名为`标题 - 作者 - 作品ID.epub`。多位作者的名字以`, `（逗号加空格）连接。
 
 如需在打包前编辑：运行`make unpack`，修改`1-build/`中的文件，再运行`make pack`。
 
 `make dist`复用已有构建，并覆盖同名EPUB。`make cover`重新生成封面。`make reset`清空`0-raw/`和`1-build/`，保留`.gitkeep`文件及`2-dist/`中的全部文件。
+
+
+### 其他命令
+
+| 命令 | 功能 |
+| --- | --- |
+| `make cover` | 为所有源HTML文件重新生成封面。 |
+| `make reset` | 删除`0-raw/`和`1-build/`中的内容，保留`.gitkeep`文件及`2-dist/`中的全部文件。 |
+| `make help` | 列出可用命令。 |
+
+`make pack`和`make dist`会覆盖已有的同名EPUB。新文件完整生成后才会替换旧文件；打包失败时，原有EPUB保持完整。`make unpack`跳过已有构建，`make dist`则复用它们，保留手动修改。
+
+每本书独立处理，单本失败不会中断其余作品的处理。如有失败，命令返回非零退出状态。输出路径冲突的源文件会被报告为失败。如需重新开始，请先运行`make reset`，再放入新的源文件。
+
+每个批处理命令结束后，都会在终端显示完成提示及成功、跳过数量；如有失败，也会显示失败数量。
 
 ## 语言差异
 

@@ -1,9 +1,9 @@
 """Shared project paths, batch processing, and output naming."""
 from collections import Counter
+from datetime import date
 from pathlib import Path
 import re
 import unicodedata
-from urllib.parse import urlsplit
 
 from lxml import html
 
@@ -72,7 +72,7 @@ def run_batch(sources, targets, operation):
 
 
 def epub_filename(source):
-    """Name an EPUB using the title, all authors, and the AO3 work ID."""
+    """Name an EPUB using its title, word count, authors, and publication date."""
     with Path(source).open('rb') as stream:
         doc = html.parse(stream)
     meta = doc.xpath('//*[@id="preface"]/div')[0]
@@ -81,16 +81,17 @@ def epub_filename(source):
     if not authors:
         raise ValueError('Missing author byline')
     author = ', '.join(' '.join(a.text_content().split()) for a in authors)
-    work_ids = set()
-    for href in doc.xpath('//*[@id="preface"]/p/a/@href'):
-        url = urlsplit(href)
-        match = re.fullmatch(r'/works/(\d+)/?', url.path)
-        if url.hostname in ('archiveofourown.org', 'www.archiveofourown.org') and match:
-            work_ids.add(match.group(1))
-    if len(work_ids) != 1:
-        raise ValueError('Output naming requires one AO3 work URL in the preface')
+    stats = ' '.join(meta.xpath(
+        './dl[contains(concat(" ", normalize-space(@class), " "), " tags ")]//text()'
+    ))
+    words = re.search(r'\bWords:\s*([0-9]+(?:,[0-9]{3})*)\b', stats)
+    published = re.search(r'\bPublished:\s*(\d{4}-\d{2}-\d{2})\b', stats)
+    if not words or not published:
+        raise ValueError('Output naming requires Words and Published metadata')
+    word_count = format(int(words.group(1).replace(',', '')), ',')
+    publication_date = date.fromisoformat(published.group(1)).strftime('%Y%m%d')
 
     def safe_part(value):
         return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', value).rstrip(' .')
 
-    return f'{safe_part(title)} - {safe_part(author)} - {work_ids.pop()}.epub'
+    return f'{safe_part(title)} [{word_count}][{safe_part(author)}][{publication_date}].epub'
