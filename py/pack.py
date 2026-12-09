@@ -2,9 +2,10 @@
 from pathlib import Path
 import argparse
 import tempfile
+import unicodedata
 from zipfile import ZipFile, ZIP_STORED, ZIP_DEFLATED
 
-from common import project_path, select_sources, require_single_output, run_batch, epub_filename
+from common import PROJECT_ROOT, project_path, select_sources, require_single_output, run_batch, epub_filename
 
 
 def package_epub(build, destination):
@@ -46,10 +47,47 @@ def main():
     else:
         sources = select_sources(args.source, parser)
     require_single_output(sources, parser, args.build, args.epub)
+    destination_dir = PROJECT_ROOT / '2-dist'
+
+    def name_key(name):
+        return unicodedata.normalize('NFC', name).casefold()
+
+    existing = {}
+    if destination_dir.is_dir():
+        existing = {name_key(path.name): path for path in destination_dir.iterdir()}
+    reserved = set(existing)
+
+    def targets(source):
+        build = args.build or Path('1-build') / source.stem
+        if args.epub is not None:
+            return [build, args.epub]
+
+        name = epub_filename(source)
+        if name_key(name) in reserved:
+            while True:
+                print(f'\n=============================\n{name}\nOverwrite? [Y/N]\n=============================', flush=True)
+                try:
+                    answer = input().strip().upper()
+                except EOFError:
+                    raise ValueError('No overwrite response received') from None
+                if answer == 'Y':
+                    return [build, existing.get(name_key(name), destination_dir / name)]
+                if answer == 'N':
+                    break
+                print('Please enter Y or N.')
+
+        number = 0
+        while name_key(name) in reserved:
+            number += 1
+            suffix = f' {number}'
+            base = Path(epub_filename(source, max_bytes=180 - len(suffix)))
+            name = f'{base.stem}{suffix}{base.suffix}'
+        reserved.add(name_key(name))
+        return [build, destination_dir / name]
+
     return run_batch(
         sources,
-        lambda source: [args.build or Path('1-build') / source.stem,
-                        args.epub or Path('2-dist') / epub_filename(source)],
+        targets,
         lambda source, paths: pack_book(*paths),
     )
 

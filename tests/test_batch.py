@@ -18,6 +18,7 @@ class BatchConversionTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        shutil.copy2(ROOT / 'Makefile', self.root / 'Makefile')
         shutil.copytree(ROOT / 'py', self.root / 'py', ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copytree(ROOT / 'resources', self.root / 'resources')
         (self.root / '3-template').symlink_to(ROOT / '3-template', target_is_directory=True)
@@ -38,9 +39,15 @@ class BatchConversionTests(unittest.TestCase):
 <div id="afterword"><p id="note">Afterword.</p></div></body></html>''', encoding='utf-8')
         return path
 
-    def command(self, script, *args, expected=0):
+    def command(self, script, *args, expected=0, input_text='N\n' * 10):
         result = subprocess.run([sys.executable, str(self.root / 'py' / script), *map(str, args)],
-                                cwd=self.temp.name, capture_output=True, text=True)
+                                cwd=self.temp.name, capture_output=True, text=True, input=input_text)
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def dist(self, expected=0):
+        result = subprocess.run(['make', 'dist', f'PYTHON={sys.executable}'],
+                                cwd=self.root, capture_output=True, text=True, input='N\n' * 10)
         self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
         return result.stdout + result.stderr
 
@@ -48,7 +55,7 @@ class BatchConversionTests(unittest.TestCase):
         first = self.source('a #% 中文.html', title='you’ll know it at once', author='advantage (pyrophane)')
         second = self.source('b.HTM', '12345', title='中文', language='中文')
         originals = {p: p.read_bytes() for p in (first, second)}
-        self.assertIn('Succeeded: 2  Skipped: 0', self.command('dist.py'))
+        self.assertIn('Succeeded: 2  Skipped: 0', self.dist())
         expected = 'you’ll know it at once [100][advantage (pyrophane), Coauthor][20261029].epub'
         self.assertTrue((self.root / '2-dist' / expected).is_file())
         for epub in (self.root / '2-dist').glob('*.epub'):
@@ -81,16 +88,16 @@ class BatchConversionTests(unittest.TestCase):
         english_css = (self.root / '1-build' / first.stem / 'stylesheet.css').read_text()
         self.assertEqual(english_css.count('.userstuff2 .calibre7'), 1)
         self.assertIn('text-indent: 1.5em;', english_css)
-        self.assertIn('Succeeded: 2  Skipped: 0', self.command('dist.py'))
+        self.assertIn('Succeeded: 2  Skipped: 0', self.dist())
 
     def test_failure_does_not_stop_other_books(self):
         bad = self.source('a.html')
         bad.write_text('<html>Malformed source</html>')
         self.source('b.html', '12345', title='Second book')
-        output = self.command('dist.py', expected=1)
+        output = self.dist(expected=2)
         self.assertIn('Succeeded: 1  Skipped: 0', output)
         self.assertFalse((self.root / '1-build/a').exists())
-        self.assertEqual(len(list((self.root / '2-dist').glob('*.epub'))), 1)
+        self.assertEqual(len(list((self.root / '2-dist').glob('*.epub'))), 0)
 
     def test_resume_after_packaging_failure_reuses_build(self):
         self.source('a.html')
@@ -99,10 +106,10 @@ class BatchConversionTests(unittest.TestCase):
         page.write_bytes(page.read_bytes().replace(b'Body text.', b'Manually edited.'))
         mimetype = self.root / '1-build/a/mimetype'
         mimetype.unlink()
-        self.assertIn('Failed: 1', self.command('dist.py', expected=1))
+        self.assertIn('Failed: 1', self.dist(expected=2))
         self.assertEqual(list((self.root / '2-dist').iterdir()), [])
         mimetype.write_text('application/epub+zip')
-        self.assertIn('Reusing build:', self.command('dist.py'))
+        self.assertIn('Overwrite? [Y/N]', self.dist())
         with ZipFile(next((self.root / '2-dist').glob('*.epub'))) as archive:
             self.assertIn(b'Manually edited.', archive.read('page_002.xhtml'))
 
@@ -118,12 +125,12 @@ class BatchConversionTests(unittest.TestCase):
     def test_source_stem_and_epub_collisions(self):
         self.source('book.html')
         self.source('book.htm', '12345')
-        self.assertIn('Failed: 2', self.command('dist.py', expected=1))
+        self.assertIn('Failed: 2', self.dist(expected=2))
         self.assertEqual(list((self.root / '1-build').iterdir()), [])
         (self.root / '0-raw/book.htm').unlink()
         self.source('other.html')
-        self.assertIn('Failed: 2', self.command('dist.py', expected=1))
-        self.assertEqual(list((self.root / '2-dist').iterdir()), [])
+        self.dist()
+        self.assertEqual(len(list((self.root / '2-dist').glob('*.epub'))), 2)
 
     def test_custom_paths_and_output_guard(self):
         first = self.source('a.html')
@@ -136,31 +143,50 @@ class BatchConversionTests(unittest.TestCase):
         self.command('pack.py', '--build', '1-build/custom', '--epub', '2-dist/custom.epub')
         self.assertTrue((self.root / '2-dist/custom.epub').is_file())
 
-    def test_existing_epub_is_replaced_and_survives_failed_replacement(self):
+    def test_unpack_confirmation_and_failed_rebuild(self):
+        source = self.source('a.html')
+        self.command('unpack.py')
+        page = self.root / '1-build/a/page_002.xhtml'
+        original = page.read_bytes()
+        page.write_bytes(b'Manual edit')
+        self.assertIn('Skipped: 1', self.command('unpack.py', input_text='N\n'))
+        self.assertEqual(page.read_bytes(), b'Manual edit')
+        self.assertIn('Please enter Y or N.', self.command('unpack.py', input_text='invalid\ny\n'))
+        self.assertEqual(page.read_bytes(), original)
+        source.write_text('<html>Malformed source</html>')
+        self.command('unpack.py', input_text='Y\n', expected=1)
+        self.assertEqual(page.read_bytes(), original)
+
+    def test_dist_packs_kept_build_and_numbers_existing_epub(self):
         self.source('a.html')
-        self.command('dist.py')
+        self.dist()
         destination = next((self.root / '2-dist').glob('*.epub'))
         destination.write_bytes(b'Old EPUB')
         page = self.root / '1-build/a/page_002.xhtml'
         page.write_bytes(page.read_bytes().replace(b'Body text.', b'Updated text.'))
-        self.command('dist.py')
+        self.assertIn('Overwrite? [Y/N]', self.dist())
+        self.assertEqual(destination.read_bytes(), b'Old EPUB')
+        numbered = destination.with_name(destination.stem + ' 1.epub')
+        with ZipFile(numbered) as archive:
+            self.assertIn(b'Updated text.', archive.read('page_002.xhtml'))
+        self.command('pack.py', input_text='Y\n')
         with ZipFile(destination) as archive:
             self.assertIn(b'Updated text.', archive.read('page_002.xhtml'))
+        self.assertEqual(len(list(destination.parent.glob('*.epub'))), 2)
         original = destination.read_bytes()
         (self.root / '1-build/a/mimetype').unlink()
         self.command('pack.py', expected=1)
         self.assertEqual(destination.read_bytes(), original)
 
     def test_make_commands_in_isolated_project(self):
-        shutil.copy2(ROOT / 'Makefile', self.root / 'Makefile')
         self.source('english.html', title='English book')
         self.source('chinese.html', '12345', title='中文', language='中文')
         for target in ('help', 'unpack', 'cover', 'pack', 'dist'):
             result = subprocess.run(['make', target, f'PYTHON={sys.executable}'],
-                                    cwd=self.root, capture_output=True, text=True)
+                                    cwd=self.root, capture_output=True, text=True, input='N\n' * 10)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         outputs = {p.name: p.read_bytes() for p in (self.root / '2-dist').glob('*.epub')}
-        self.assertEqual(len(outputs), 2)
+        self.assertEqual(len(outputs), 4)
         result = subprocess.run(['make', 'reset', f'PYTHON={sys.executable}'],
                                 cwd=self.root, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -169,13 +195,13 @@ class BatchConversionTests(unittest.TestCase):
             self.assertEqual([p.name for p in (self.root / name).iterdir()], ['.gitkeep'])
 
     def test_empty_source_directory(self):
-        self.assertIn('No HTML files', self.command('dist.py', expected=2))
+        self.assertIn('No HTML files', self.dist(expected=2))
 
     def test_exact_filename_example(self):
         source = self.source('example.html', title='you’ll know it at once', author='advantage (pyrophane)')
         source.write_text(source.read_text().replace('<a rel="author">Coauthor</a>', ''))
         source.write_text(source.read_text().replace('Words: 100', 'Words: 12,345'))
-        self.command('dist.py')
+        self.dist()
         self.assertTrue((self.root / '2-dist' /
                          'you’ll know it at once [12,345][advantage (pyrophane)][20261029].epub').is_file())
 
@@ -183,14 +209,14 @@ class BatchConversionTests(unittest.TestCase):
         source = self.source('a.html')
         source.write_text(source.read_text().replace('Published: 2026-10-29 ', ''))
         self.source('b.html', work_id='12345')
-        output = self.command('dist.py', expected=1)
-        self.assertIn('Output naming requires Words and Published metadata', output)
+        output = self.dist(expected=2)
+        self.assertIn('Cover requires author, Published, and Words metadata', output)
         self.assertIn('Succeeded: 1  Skipped: 0', output)
 
     def test_case_insensitive_build_conflict(self):
         self.source('Book.html')
         self.source('book.htm', work_id='12345')
-        self.assertIn('Failed: 2', self.command('dist.py', expected=1))
+        self.assertIn('Failed: 2', self.dist(expected=2))
         self.assertEqual(list((self.root / '1-build').iterdir()), [])
 
 

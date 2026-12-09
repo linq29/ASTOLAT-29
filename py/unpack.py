@@ -9,6 +9,7 @@ import uuid
 import io
 import shutil
 import tempfile
+import sys
 import ssl
 import certifi
 from urllib.request import Request, urlopen
@@ -96,6 +97,14 @@ def convert(source, reference, output):
             if not isinstance(el.tag, str):
                 continue
             tag = el.tag
+            style = el.get('style', '')
+            center_attribute = el.get('align', '').strip().lower() == 'center'
+            centered_paragraph = tag == 'p' and center_attribute
+            if not centered_paragraph and (center_attribute
+                    or re.search(r'(?:^|;)\s*text-align\s*:\s*center\s*(?:!important\s*)?(?:;|$)',
+                                 style, re.IGNORECASE)):
+                el.set('style', style.rstrip().rstrip(';') + '; text-indent: 0;' if style.strip()
+                       else 'text-indent: 0;')
             old = el.get('class', '').split()
             cls = {'div': 'calibre1', 'p': 'calibre7', 'b': 'calibre2', 'strong': 'calibre2', 'i': 'calibre8', 'em': 'calibre8', 'br': 'calibre1', 'dt': 'calibre3', 'dd': 'calibre4', 'h1': 'calibre6'}.get(tag)
             if 'toc-heading' in old: cls = 'toc-heading'
@@ -108,6 +117,9 @@ def convert(source, reference, output):
             elif 'userstuff1' in old: cls = 'userstuff1'
             if tag == 'center':
                 tag = 'div'; cls = 'byline'
+            if centered_paragraph:
+                del el.attrib['align']
+                cls = 'align-center'
             if cls: el.set('class', cls)
             elif 'class' in el.attrib: del el.attrib['class']
             if tag == 'dd' and el.getnext() is None: el.set('class', 'calibre5')
@@ -218,15 +230,40 @@ def load_image(src, source):
 
 
 def unpack_book(source, reference, output):
-    """Publish a completed build; skip any existing build without changing it."""
+    """Build in staging; ask before replacing an existing build."""
     output = project_path(output)
     if output.exists():
-        return False
+        while True:
+            print(f'\n=============================\n{Path(source).name}\nOverwrite? [Y/N]\n=============================', flush=True)
+            try:
+                if sys.stdin.isatty():
+                    answer = input()
+                else:
+                    # Leave later answers on stdin for pack.py when run by make dist.
+                    answer = sys.stdin.buffer.raw.readline().decode(sys.stdin.encoding)
+                    if not answer:
+                        raise EOFError
+                answer = answer.strip().upper()
+            except EOFError:
+                answer = 'N'
+            if answer in ('Y', 'N'):
+                break
+            print('Please enter Y or N.')
+        if answer == 'N':
+            return False
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.ao3-', dir=output.parent) as staging:
         build = Path(staging) / 'book'
         convert(source, reference, build)
-        shutil.move(str(build), str(output))
+        backup = Path(staging) / 'previous'
+        if output.exists():
+            output.rename(backup)
+        try:
+            build.rename(output)
+        except Exception:
+            if backup.exists():
+                backup.rename(output)
+            raise
     print(f'Build: {output}')
     return True
 

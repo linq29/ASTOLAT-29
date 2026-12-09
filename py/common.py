@@ -71,7 +71,7 @@ def run_batch(sources, targets, operation):
     return 1 if failed else 0
 
 
-def epub_filename(source):
+def epub_filename(source, max_bytes=180):
     """Name an EPUB using its title, word count, authors, and publication date."""
     with Path(source).open('rb') as stream:
         doc = html.parse(stream)
@@ -94,4 +94,18 @@ def epub_filename(source):
     def safe_part(value):
         return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', value).rstrip(' .')
 
-    return f'{safe_part(title)} [{word_count}][{safe_part(author)}][{publication_date}].epub'
+    title, author = safe_part(title), safe_part(author)
+
+    def byte_length(value):
+        return len(value.encode('utf-8'))
+
+    def shorten(value, budget):
+        # Decode only complete code points after cutting to the byte budget.
+        return value.encode('utf-8')[:budget].decode('utf-8', errors='ignore').rstrip(' .')
+
+    fixed = f' [{word_count}][][{publication_date}].epub'
+    budget = max_bytes - byte_length(fixed)
+    # Shorten the title first; trim authors only to keep room for a title character.
+    author = shorten(author, max(0, budget - byte_length(title[:1])))
+    title = shorten(title, max(0, budget - byte_length(author)))
+    return f'{title} [{word_count}][{author}][{publication_date}].epub'

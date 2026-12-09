@@ -25,7 +25,9 @@ Conversion follows `0-raw/` → `1-build/` → `2-dist/` and leaves source files
 
 To edit before packaging, run `make unpack`, edit the files in `1-build/`, and then run `make pack`.
 
-Existing builds are reused by `make dist`; existing EPUBs with the same filename are overwritten. `make cover` regenerates covers. `make reset` clears `0-raw/` and `1-build/` while preserving `.gitkeep` files and all files in `2-dist/`.
+Generated filenames, including `.epub`, are limited to 180 UTF-8 bytes. Long titles are shortened first; author names are shortened only if necessary. Book metadata and content remain unchanged.
+
+`make dist` runs `make unpack` followed by `make pack`. `make cover` regenerates covers. `make reset` clears `0-raw/` and `1-build/` while preserving `.gitkeep` files and all files in `2-dist/`.
 
 ### Other commands
 
@@ -35,7 +37,7 @@ Existing builds are reused by `make dist`; existing EPUBs with the same filename
 | `make reset` | Delete the contents of `0-raw/` and `1-build/`, preserving `.gitkeep` files and all files in `2-dist/`. |
 | `make help` | List available commands. |
 
-`make pack` and `make dist` overwrite existing EPUBs with the same filename. Replacement happens only after the new archive is complete; packaging failures leave the previous EPUB intact. `make unpack` skips existing builds, and `make dist` reuses them, preserving manual edits.
+`make unpack` asks `Overwrite? [Y/N]` for each existing build. `Y` rebuilds it, while `N` or unavailable input keeps it. Failed conversions preserve the old build. `make pack` and `make dist` ask before replacing a same-named EPUB. Choose `Y` to replace it or `N` to keep it and save a numbered copy (for example, ` 1.epub`). Generated names remain within 180 UTF-8 bytes. If unpacking returns an error, `make dist` stops before packaging.
 
 Books are processed independently, so a failure does not stop the remaining books. Any failure returns a nonzero exit status. Sources with conflicting output paths are reported as failures. To start fresh, run `make reset` before adding new sources.
 
@@ -81,9 +83,11 @@ All covers use Gelasio for author names and Rubik for the information block. Gel
 2. 将AO3下载的`.html`或`.htm`文件及所需的本地图片资源放入`0-raw/`。
 3. 运行`make dist`，生成的EPUB将保存到`2-dist/`，命名为`标题 [字数][作者][YYYYMMDD].epub`。字数带千位分隔逗号，日期为发布日期，多位作者的名字以`, `（逗号加空格）连接。
 
+生成的文件名（含`.epub`）最多占180个UTF-8字节。超长时优先截短标题，必要时再截短作者名；书内元数据和正文保持原样。
+
 如需在打包前编辑：运行`make unpack`，修改`1-build/`中的文件，再运行`make pack`。
 
-`make dist`复用已有构建，并覆盖同名EPUB。`make cover`重新生成封面。`make reset`清空`0-raw/`和`1-build/`，保留`.gitkeep`文件及`2-dist/`中的全部文件。
+`make dist`依次执行`make unpack`和`make pack`。`make cover`重新生成封面。`make reset`清空`0-raw/`和`1-build/`，保留`.gitkeep`文件及`2-dist/`中的全部文件。
 
 
 ### 其他命令
@@ -94,7 +98,7 @@ All covers use Gelasio for author names and Rubik for the information block. Gel
 | `make reset` | 删除`0-raw/`和`1-build/`中的内容，保留`.gitkeep`文件及`2-dist/`中的全部文件。 |
 | `make help` | 列出可用命令。 |
 
-`make pack`和`make dist`会覆盖已有的同名EPUB。新文件完整生成后才会替换旧文件；打包失败时，原有EPUB保持完整。`make unpack`跳过已有构建，`make dist`则复用它们，保留手动修改。
+`make unpack`遇到已有构建时逐本询问`Overwrite? [Y/N]`。输入`Y`重新生成，输入`N`或无法读取输入时保留旧构建。转换失败时也保留旧构建。`make pack`和`make dist`遇到同名EPUB时会询问是否覆盖。输入`Y`替换，输入`N`保留原文件并另存为带序号的副本，例如` 1.epub`。生成的文件名仍不超过180个UTF-8字节。如果解包阶段报错，`make dist`将在打包前停止。
 
 每本书独立处理，单本失败不会中断其余作品的处理。如有失败，命令返回非零退出状态。输出路径冲突的源文件会被报告为失败。如需重新开始，请先运行`make reset`，再放入新的源文件。
 

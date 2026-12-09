@@ -15,7 +15,8 @@ pack:
 	$(PYTHON) py/pack.py
 
 dist:
-	$(PYTHON) py/dist.py
+	$(PYTHON) py/unpack.py
+	$(PYTHON) py/pack.py
 
 cover:
 	$(PYTHON) py/cover.py
@@ -27,6 +28,6 @@ help:
 	@echo "make setup   Install dependencies in .venv"
 	@echo "make unpack  Unpack all HTML files in 0-raw into 1-build (default)"
 	@echo "make pack    Package each source's existing build into 2-dist"
-	@echo "make dist    Unpack and package all HTML files, one book at a time"
+	@echo "make dist    Unpack all HTML files, then package the builds"
 	@echo "make cover   Generate or replace covers for all HTML files"
 	@echo "make reset   Clear 0-raw and 1-build (keep .gitkeep); preserve 2-dist"
