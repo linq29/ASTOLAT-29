@@ -1,5 +1,6 @@
 .byline {
   display: block;
+  text-indent: 0;
   text-align: center;
 }
 .calibre {
@@ -49,7 +50,7 @@
 .calibre10 {
   height: auto;
   max-width: 100%;
-  width: 90%;
+  width: auto;
 }
 .endnote-link {
   display: block;
@@ -112,8 +113,13 @@ blockquote.userstuff,
   padding: 0;
   text-indent: 1.5em;
 }
-.align-center {
+.align-center,
+.userstuff2 .byline .calibre7 {
   display: block;
   text-indent: 0;
   text-align: center;
+}
+.image-only,
+.userstuff2 .image-only {
+  text-indent: 0;
 }

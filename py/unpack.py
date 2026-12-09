@@ -37,7 +37,8 @@ def convert(source, reference, output):
         raise FileExistsError(f"Output already exists: {output}")
     styles = {name: (reference / name).read_bytes()
               for name in ("stylesheet.css", "page_styles.css")}
-    if is_chinese(source):
+    language = 'zh' if is_chinese(source) else 'en'
+    if language == 'zh':
         rule = b'.userstuff2 .calibre7 {\n  margin: 0;\n  padding: 0;\n  text-indent: 2em;\n}'
         stylesheet, count = re.subn(
             rb'\.userstuff2\s+\.calibre7\s*\{[^}]*\}', rule, styles['stylesheet.css']
@@ -85,7 +86,9 @@ def convert(source, reference, output):
     ids = {}
     roots = []
     for (label, content), filename in zip(pages, filenames):
-        root = E.Element(f'{{{X}}}html', nsmap={None: X}, attrib={'lang': 'en', '{http://www.w3.org/XML/1998/namespace}lang': 'en'})
+        root = E.Element(f'{{{X}}}html', nsmap={None: X}, attrib={
+            'lang': language, '{http://www.w3.org/XML/1998/namespace}lang': language,
+        })
         head = E.SubElement(root, f'{{{X}}}head')
         E.SubElement(head, f'{{{X}}}title').text = doc.find('head/title').text
         E.SubElement(head, f'{{{X}}}meta', {'http-equiv': 'Content-Type', 'content': 'text/html; charset=utf-8'})
@@ -120,6 +123,8 @@ def convert(source, reference, output):
             if centered_paragraph:
                 del el.attrib['align']
                 cls = 'align-center'
+            if tag == 'p' and el.find('.//img') is not None and not ''.join(el.itertext()).strip():
+                cls = f'{cls} image-only' if cls else 'image-only'
             if cls: el.set('class', cls)
             elif 'class' in el.attrib: del el.attrib['class']
             if tag == 'dd' and el.getnext() is None: el.set('class', 'calibre5')
@@ -163,7 +168,7 @@ def convert(source, reference, output):
     uid = str(uuid.uuid5(uuid.NAMESPACE_URL, doc.xpath('//*[@id="preface"]/p/a[last()]/@href')[0]))
     package = E.Element(f'{{{O}}}package', nsmap={None: O}, version='2.0', attrib={'unique-identifier': 'uuid_id'})
     md = E.SubElement(package, f'{{{O}}}metadata', nsmap={'dc': D, 'opf': O})
-    metadata_values = [('title', title), ('language', 'en'), ('identifier', uid), ('publisher', 'Archive of Our Own')]
+    metadata_values = [('title', title), ('language', language), ('identifier', uid), ('publisher', 'Archive of Our Own')]
     metadata_values.extend(('creator', author) for author in authors)
     if summary is not None:
         metadata_values.append(('description', ''.join(E.tostring(c, encoding='unicode') for c in summary)))
