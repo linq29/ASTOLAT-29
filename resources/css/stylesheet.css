@@ -1,3 +1,9 @@
+.align-center,
+.userstuff2 .byline .calibre7 {
+  display: block;
+  text-indent: 0;
+  text-align: center;
+}
 .byline {
   display: block;
   text-indent: 0;
@@ -12,6 +18,11 @@
 }
 .calibre1 {
   display: block;
+}
+.calibre10 {
+  height: auto;
+  max-width: 100%;
+  width: auto;
 }
 .calibre2 {
   font-weight: bold;
@@ -47,11 +58,6 @@
 .calibre9 {
   display: block;
 }
-.calibre10 {
-  height: auto;
-  max-width: 100%;
-  width: auto;
-}
 .endnote-link {
   display: block;
   font-size: 0.75em;
@@ -65,6 +71,10 @@
   line-height: 1.2;
   text-align: center;
   margin: 0.83em 0;
+}
+.image-only,
+.userstuff2 .image-only {
+  text-indent: 0;
 }
 .message {
   display: block;
@@ -90,13 +100,6 @@
   margin: 1em;
   padding: 0;
 }
-blockquote.userstuff {
-  margin: 1em 2em;
-}
-blockquote.userstuff,
-.endnote-link {
-  margin-bottom: 3em;
-}
 .userstuff1 {
   display: block;
   font-family: serif;
@@ -113,13 +116,16 @@ blockquote.userstuff,
   padding: 0;
   text-indent: 1.5em;
 }
-.align-center,
-.userstuff2 .byline .calibre7 {
-  display: block;
-  text-indent: 0;
-  text-align: center;
+blockquote.userstuff {
+  margin: 1em 2em;
 }
-.image-only,
-.userstuff2 .image-only {
-  text-indent: 0;
+blockquote.userstuff,
+.endnote-link {
+  margin-bottom: 3em;
+}
+hr {
+  border: none;
+  border-bottom: 1pt solid;
+  min-width: 50%;
+  max-width: 80%;
 }
